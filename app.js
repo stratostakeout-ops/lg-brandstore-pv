@@ -18,7 +18,7 @@ const REDUCED = (()=>{ try{ return matchMedia("(prefers-reduced-motion: reduce)"
 
 /* ---------- branding ---------- */
 (function brand(){
-  const C = window.CONFIG || {};
+  const C = (typeof CONFIG !== "undefined" && CONFIG) || {};
   if(C.storeName){ $("b-name").textContent=C.storeName; document.title=C.storeName+" · PV Calculator"; }
   const sub=[C.agentName, C.tagline].filter(Boolean).join(" · "); if(sub) $("b-sub").textContent=sub;
   if(C.monogram) $("b-mono").textContent=C.monogram;
