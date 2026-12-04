@@ -60,9 +60,11 @@ const SWATCH = {Beige:"#D9C8A9",Brown:"#7B5A43",Navy:"#24304A",White:"#F7F7F7",S
 const BONUS = [[0,5099,.05],[5100,10199,.06],[10200,16999,.08],[17000,22099,.10],[22100,Infinity,.12]];
 const PA    = [[5000,8499,800],[8500,11999,1000],[12000,14999,1500],[15000,19999,2500],[20000,29999,3000],[30000,Infinity,4000]];
 const PSF   = [[7500,14999,500],[15000,Infinity,1000]];
+const YEI   = [[4500,10499,250],[10500,17999,550],[18000,Infinity,1050]];  // Year-End Incentive, monthly
 const LEVELS= [[0,"Starter"],[5000,"Bronze"],[12000,"Silver"],[20000,"Gold"],[30000,"Platinum"]];
 const tierOf = (t,pv) => t.find(r => pv>=r[0] && pv<=r[1]) || null;
 const psfActive = ym => ym>="2026-10" && ym<="2027-03";
+const yeiActive = ym => ym>="2026-12" && ym<="2027-02";
 const levelOf = pv => { let i=0; LEVELS.forEach((l,k)=>{ if(pv>=l[0]) i=k; }); return i; };
 
 const state = { cat:CATS[0], model:"", svc:"", plan:"", status:"Pending", q:"",
@@ -78,11 +80,12 @@ function calcFor(subs, ym, joined){
   const bt = tierOf(BONUS,tot); const bonus = tot*(bt?bt[2]:0);
   const pt = tierOf(PA,tot); const pa = pt?pt[2]:0;
   const ft = tierOf(PSF,tot); const psf = (joined && psfActive(ym) && ft) ? ft[2] : 0;
+  const yt = tierOf(YEI,tot); const yei = (yeiActive(ym) && yt) ? yt[2] : 0;
   let tailsIn = 0;
   for(let k=1;k<=23;k++){ approvedRows(shiftYm(ym,-k)).forEach(s=>{ if(!isOutright(s.plan)) tailsIn += s.pv*.15*.3/23; }); }
-  const first = basicR*.7 + basicO + bonus + pa + psf;
-  return {rows,rent,out,tot,basicR,basicO,bonus,bonusRate:bt?bt[2]:0,pa,psf,deferred:basicR*.3,tailsIn,first,
-          totalComm: basicR+basicO+bonus+pa+psf, payNow: first+tailsIn};
+  const first = basicR*.7 + basicO + bonus + pa + psf + yei;
+  return {rows,rent,out,tot,basicR,basicO,bonus,bonusRate:bt?bt[2]:0,pa,psf,yei,deferred:basicR*.3,tailsIn,first,
+          totalComm: basicR+basicO+bonus+pa+psf+yei, payNow: first+tailsIn};
 }
 const calc = ym => calcFor(state.subs, ym, state.joined);
 
@@ -267,6 +270,7 @@ function countUp(node, from, to){
 function nextMilestone(tot){
   const ms=[]; PA.forEach(t=>ms.push([t[0],"the "+rm0(t[2])+" allowance"])); BONUS.slice(1).forEach(t=>ms.push([t[0],"the "+(t[2]*100)+"% bonus rate"]));
   if(state.joined && psfActive(state.month)) PSF.forEach(t=>ms.push([t[0],"the "+rm0(t[2])+" support fund"]));
+  if(yeiActive(state.month)) YEI.forEach(t=>ms.push([t[0],"the "+rm0(t[2])+" year-end incentive"]));
   ms.sort((a,b)=>a[0]-b[0]);
   return { next: ms.find(x=>x[0]>tot), prev: [...ms].reverse().find(x=>x[0]<=tot) };
 }
@@ -432,9 +436,10 @@ function renderPay(){
   line(box,"Bonus commission", "Total PV × "+Math.round(c.bonusRate*100)+"%", rm(c.bonus));
   line(box,"Performance allowance", c.pa? "Tier "+fmt(tierOf(PA,c.tot)[0])+"+ PV" : "Needs at least 5,000 PV", rm(c.pa));
   line(box,"Performance Support Fund", !psfActive(state.month) ? "Oct 2026 – Mar 2027 only" : (!state.joined ? "Turn on eligibility below if it applies" : (c.psf? "7,500+ PV" : "Needs at least 7,500 PV")), rm(c.psf));
+  line(box,"Year-End Incentive", !yeiActive(state.month) ? "Dec 2026 – Feb 2027 only" : (c.yei? "Tier "+fmt(tierOf(YEI,c.tot)[0])+"+ PV" : "Needs at least 4,500 PV"), rm(c.yei));
   line(box,"Total commission this month", "Everything above, including the deferred 30%", rm(c.totalComm), "total");
   box.append(el("div","subhead","Payout"));
-  line(box,"Instant payout", "70% rental basic + 100% outright basic + bonus + allowance + fund", rm(c.first));
+  line(box,"Instant payout", "70% rental basic + 100% outright basic + bonus + allowance + fund + incentive", rm(c.first));
   line(box,"Instalments from earlier months", "30% of earlier months' rental basic ÷ 23", rm(c.tailsIn));
   line(box,"Deferred from this month", "Paid as "+rm(c.deferred/23)+" a month for 23 months", rm(c.deferred));
   line(box,"Estimated payout this month", "Instant payout + instalments", rm(c.payNow), "total");
@@ -443,6 +448,7 @@ function renderPay(){
   tierTable($("p-bonus"), BONUS, c.tot, v=>Math.round(v*100)+"%", true);
   tierTable($("p-pa"), PA, c.tot, rm0, true);
   tierTable($("p-psf"), PSF, c.tot, rm0, state.joined && psfActive(state.month));
+  tierTable($("p-yei"), YEI, c.tot, rm0, yeiActive(state.month));
 }
 $("p-joined").onchange = e => { state.joined=e.target.checked; store.saveSettings(); renderAll(); };
 
