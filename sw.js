@@ -1,8 +1,8 @@
 /* Offline support: serve the app from cache, refresh it in the background.
    Bump VERSION on every release so phones pick up the new files. */
-const VERSION = "lgpv-v5";
+const VERSION = "lgpv-v6";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "data.js", "config.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-64.png"];
+  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-64.png", "icons/qr.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

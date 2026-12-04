@@ -522,6 +522,38 @@ const splash=$("splash");
 const hideSplash=()=>{ splash.classList.add("gone"); setTimeout(()=>splash.remove(),600); stagger($("v-add")); movePill(); };
 if(REDUCED) splash.remove(); else setTimeout(hideSplash, 550);
 
+/* ---------- share with other agents ---------- */
+const APP_URL = "https://stratostakeout-ops.github.io/lg-brandstore-pv/";
+const SHARE_TEXT = ((typeof CONFIG!=="undefined" && CONFIG.storeName) || "LG Brand Store")+" PV & Commission Calculator — track your PV and commission. Open and tap Install:";
+$("share-url").textContent = APP_URL;
+$("share-wa").href = "https://wa.me/?text="+encodeURIComponent(SHARE_TEXT+" "+APP_URL);
+function openShare(){
+  haptic(8); $("share-bg").hidden=false; $("share-sheet").hidden=false;
+  $("share-bg").classList.remove("closing"); $("share-sheet").classList.remove("closing");
+  setTimeout(()=>$("share-go").focus({preventScroll:true}), 50);
+}
+function closeShare(){
+  if($("share-sheet").hidden) return;
+  if(REDUCED){ $("share-bg").hidden=true; $("share-sheet").hidden=true; return; }
+  $("share-bg").classList.add("closing"); $("share-sheet").classList.add("closing");
+  setTimeout(()=>{ $("share-bg").hidden=true; $("share-sheet").hidden=true; $("share-btn").focus({preventScroll:true}); }, 280);
+}
+$("share-btn").onclick=openShare;
+$("share-bg").onclick=closeShare; $("share-close").onclick=closeShare;
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeShare(); });
+(()=>{ let y0=0; const sh=$("share-sheet");
+  sh.addEventListener("touchstart",e=>{ y0=e.touches[0].clientY; },{passive:true});
+  sh.addEventListener("touchend",e=>{ if(e.changedTouches[0].clientY-y0>80 && sh.scrollTop<=0) closeShare(); },{passive:true}); })();
+$("share-go").onclick=async()=>{
+  if(navigator.share){ try{ await navigator.share({title:"LG PV Calculator", text:SHARE_TEXT, url:APP_URL}); }catch(e){} return; }
+  $("share-copy").click();
+};
+$("share-copy").onclick=async()=>{
+  let ok=false; try{ await navigator.clipboard.writeText(APP_URL); ok=true; }catch(e){}
+  if(!ok){ const t=el("textarea"); t.value=APP_URL; document.body.append(t); t.select(); try{ ok=document.execCommand("copy"); }catch(e){} t.remove(); }
+  toast(ok?"Link copied":"Couldn't copy", ok?"Paste it in WhatsApp or Telegram for your agents.":APP_URL, ok); haptic(10);
+};
+
 /* ---------- installable app ---------- */
 if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
