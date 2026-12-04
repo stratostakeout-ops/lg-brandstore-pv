@@ -1,0 +1,65 @@
+rules_version = '2';
+// LG Brand Store PV — who can see what:
+//  * every agent reads and writes only their own profile and orders;
+//  * a team leader can READ (never change) the orders of agents who are
+//    currently members of the leader's team;
+//  * anyone signed in can look up a team by its code (to join it), but
+//    nobody can list all teams.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function teamPath(t) { return /databases/$(database)/documents/teams/$(t); }
+    function leads(t) {
+      return signedIn() && exists(teamPath(t)) && get(teamPath(t)).data.leaderUid == request.auth.uid;
+    }
+    // Is the signed-in user the leader of the team that `uid` currently belongs to?
+    function leaderOf(uid) {
+      let u = get(/databases/$(database)/documents/users/$(uid)).data;
+      return u.get('teamId', null) is string
+        && leads(u.teamId)
+        && exists(/databases/$(database)/documents/teams/$(u.teamId)/members/$(uid));
+    }
+    function validOrder() {
+      let d = request.resource.data;
+      return d.size() <= 30
+        && d.pv is number && d.pv >= 0 && d.pv < 100000
+        && d.date is string && d.date.size() == 10
+        && d.plan is string && d.plan.size() < 80
+        && d.status in ['Pending', 'Lulus', 'Batal'];
+    }
+
+    match /users/{uid} {
+      allow read: if isMe(uid);
+      allow create, update: if isMe(uid)
+        && (!('teamId' in request.resource.data) || request.resource.data.teamId == null
+            || exists(teamPath(request.resource.data.teamId)));
+      allow delete: if isMe(uid);
+
+      match /orders/{oid} {
+        allow read: if isMe(uid) || leaderOf(uid);
+        allow create, update: if isMe(uid) && validOrder();
+        allow delete: if isMe(uid);
+      }
+    }
+
+    match /teams/{t} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && t.size() >= 6 && t.size() <= 10
+        && request.resource.data.leaderUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow update: if signedIn() && resource.data.leaderUid == request.auth.uid
+        && request.resource.data.leaderUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.leaderUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isMe(uid) || leads(t);
+        allow create, update: if isMe(uid) && exists(teamPath(t))
+          && request.resource.data.size() <= 10;
+        allow delete: if isMe(uid) || leads(t);
+      }
+    }
+  }
+}

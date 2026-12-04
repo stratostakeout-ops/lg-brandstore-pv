@@ -68,8 +68,8 @@ const levelOf = pv => { let i=0; LEVELS.forEach((l,k)=>{ if(pv>=l[0]) i=k; }); r
 const state = { cat:CATS[0], model:"", svc:"", plan:"", status:"Pending", q:"",
   month: ymOf(todayISO()), tab:"add", joined:false, subs:[], lfilter:"all", lq:"" };
 
-const approvedRows = ym => state.subs.filter(s => ymOf(s.date)===ym && s.status==="Lulus");
-function calc(ym){
+function calcFor(subs, ym, joined){
+  const approvedRows = m => subs.filter(s => ymOf(s.date)===m && s.status==="Lulus");
   const rows = approvedRows(ym);
   let rent=0, out=0;
   rows.forEach(s => { if(isOutright(s.plan)) out+=s.pv; else rent+=s.pv; });
@@ -77,23 +77,32 @@ function calc(ym){
   const basicR = rent*.15, basicO = out*.15;
   const bt = tierOf(BONUS,tot); const bonus = tot*(bt?bt[2]:0);
   const pt = tierOf(PA,tot); const pa = pt?pt[2]:0;
-  const ft = tierOf(PSF,tot); const psf = (state.joined && psfActive(ym) && ft) ? ft[2] : 0;
+  const ft = tierOf(PSF,tot); const psf = (joined && psfActive(ym) && ft) ? ft[2] : 0;
   let tailsIn = 0;
   for(let k=1;k<=23;k++){ approvedRows(shiftYm(ym,-k)).forEach(s=>{ if(!isOutright(s.plan)) tailsIn += s.pv*.15*.3/23; }); }
   const first = basicR*.7 + basicO + bonus + pa + psf;
   return {rows,rent,out,tot,basicR,basicO,bonus,bonusRate:bt?bt[2]:0,pa,psf,deferred:basicR*.3,tailsIn,first,
           totalComm: basicR+basicO+bonus+pa+psf, payNow: first+tailsIn};
 }
+const calc = ym => calcFor(state.subs, ym, state.joined);
 
 /* ---------- storage (this browser) ---------- */
 const K="lgbs-orders-v1", KS="lgbs-settings-v1";
-const store = {
+/* Storage adapters share one shape: they change state.subs straight away (so the
+   screen updates instantly) and then persist — to this browser, or to the cloud (cloud.js). */
+const Local = {
+  kind:"local",
   load(){ try{ state.subs=JSON.parse(localStorage.getItem(K)||"[]"); }catch(e){ state.subs=[]; }
           try{ state.joined=!!JSON.parse(localStorage.getItem(KS)||"{}").joined; }catch(e){} },
-  save(){ try{ localStorage.setItem(K, JSON.stringify(state.subs)); return true; }catch(e){ return false; } },
-  saveSettings(){ try{ localStorage.setItem(KS, JSON.stringify({joined:state.joined})); }catch(e){} },
-  newId: () => "o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)
+  persist(){ try{ localStorage.setItem(K, JSON.stringify(state.subs)); return true; }catch(e){ return false; } },
+  add(rec){ state.subs.push(rec); if(!this.persist()){ state.subs.pop(); return false; } return true; },
+  addMany(recs){ state.subs.push(...recs); return this.persist(); },
+  update(s, patch){ Object.assign(s, patch); this.persist(); },
+  removeIds(ids){ const set=new Set(ids); state.subs=state.subs.filter(x=>!set.has(x.id)); this.persist(); },
+  saveSettings(){ try{ localStorage.setItem(KS, JSON.stringify({joined:state.joined})); }catch(e){} }
 };
+const newId = () => "o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let store = Local;
 
 /* ---------- form ---------- */
 const PROMO_LABEL = {"Original":"Original","Outright":"Outright","Ohsem Combo":"Ohsem Combo","Ohsem 50%":"Ohsem 50%","Ohsem Trade-In":"Ohsem Trade-In","Promo Bulanan":"Monthly Promo"};
@@ -205,10 +214,9 @@ $("f-save").onclick = e => {
   const p=current(); if(!p) return; const m=BY_MODEL[state.model];
   saveFx(e);
   const beforeMonth=state.month, beforePV=calc(state.month).tot;
-  const rec = { id:store.newId(), date:$("f-date").value || todayISO(), cust:$("f-cust").value.trim(), ct:$("f-ct").value.trim().toUpperCase(), memo:$("f-memo").value.trim(),
+  const rec = { id:newId(), date:$("f-date").value || todayISO(), cust:$("f-cust").value.trim(), ct:$("f-ct").value.trim().toUpperCase(), memo:$("f-memo").value.trim(),
     model:m.model, cat:m.cat, range:m.range, svc:state.svc, plan:p[0], price:p[1], pv:p[2], status:state.status, created:Date.now() };
-  state.subs.push(rec);
-  if(!store.save()){ state.subs.pop(); toast("Order not saved","Browser storage is full. Delete some old orders or make a backup first.",false); return; }
+  if(!store.add(rec)){ toast("Order not saved","Browser storage is full. Delete some old orders or make a backup first.",false); return; }
   const who = rec.cust ? rec.cust+"'s order" : rec.range;
   if(rec.status==="Lulus"){
     const after = beforePV + (ymOf(rec.date)===beforeMonth ? rec.pv : 0);
@@ -331,7 +339,7 @@ function renderList(){
     setChecked(seg, s.status);
     const del=el("button","del"+(armed===s.id?" armed":""), armed===s.id?"Confirm":"Delete"); del.type="button";
     del.onclick=()=>{ if(armed!==s.id){ armed=s.id; renderList(); return; } armed=null;
-      state.subs=state.subs.filter(x=>x.id!==s.id); store.save(); haptic(15);
+      store.removeIds([s.id]); haptic(15);
       toast("Order deleted", fmt(s.pv)+" PV for "+(s.cust||s.model)+" removed from "+ymLabel(ymOf(s.date))+".", true);
       if(REDUCED){ renderAll(); return; } c.classList.add("out"); setTimeout(renderAll, 340); };
     act.append(seg,del); c.append(act); box.append(c);
@@ -340,7 +348,7 @@ function renderList(){
 function setStatus(s, v){
   if(s.status===v) return;
   const was=s.status, beforePV=calc(ymOf(s.date)).tot;
-  s.status=v; store.save(); haptic(10);
+  store.update(s,{status:v}); haptic(10);
   if(v==="Lulus" && was!=="Lulus"){ const after=beforePV+s.pv;
     if(levelOf(after)>levelOf(beforePV)){ confetti(); toast(LEVELS[levelOf(after)][1]+" unlocked!", "You're now at "+fmt(after)+" PV this month.", true); }
     else toast("Approved! +"+fmt(s.pv)+" PV", (s.cust? s.cust+"'s order": s.model)+" now counts. Keep pushing!", true); }
@@ -350,7 +358,7 @@ $("l-q").oninput = e => { state.lq=e.target.value; renderList(); };
 $("l-clear").onclick = () => {
   if(clearArmed!==state.month){ clearArmed=state.month; renderList(); return; }
   clearArmed=null; const n=monthAll().length, mon=ymLabel(state.month);
-  state.subs=state.subs.filter(s=>ymOf(s.date)!==state.month); store.save();
+  store.removeIds(monthAll().map(s=>s.id));
   toast(n===1?"Order deleted":"All orders deleted", n+(n===1?" order":" orders")+" removed from "+mon+".", true); renderAll();
 };
 function download(filename, data, type){
@@ -370,9 +378,9 @@ $("d-restore").onchange = async e => {
   try{
     const j=JSON.parse(await f.text()); const list=Array.isArray(j)?j:j.orders;
     if(!Array.isArray(list)) throw 0;
-    const have=new Set(state.subs.map(s=>s.id)); let added=0;
-    list.forEach(r=>{ if(!r || typeof r.pv!=="number" || !r.date || !r.plan) return; if(!r.id) r.id=store.newId(); if(have.has(r.id)) return; state.subs.push(r); have.add(r.id); added++; });
-    store.save(); toast("Backup restored", added+(added===1?" order":" orders")+" added. Existing orders were kept.", true); renderAll();
+    const have=new Set(state.subs.map(s=>s.id)); const add=[];
+    list.forEach(r=>{ if(!r || typeof r.pv!=="number" || !r.date || !r.plan) return; if(!r.id) r.id=newId(); if(have.has(r.id)) return; add.push(r); have.add(r.id); });
+    store.addMany(add); const added=add.length; toast("Backup restored", added+(added===1?" order":" orders")+" added. Existing orders were kept.", true); renderAll();
   }catch(err){ toast("Couldn't restore", "That file isn't a valid backup.", false); }
 };
 
@@ -439,7 +447,8 @@ function renderPay(){
 $("p-joined").onchange = e => { state.joined=e.target.checked; store.saveSettings(); renderAll(); };
 
 /* ---------- tabs / month ---------- */
-const TABS=["add","list","pv","pay"];
+const TABS=["add","list","pv","pay","team"];
+const visibleTabs = () => TABS.filter(k=>!$("tab-"+k).hidden);
 const haptic = ms => { try{ const ua=navigator.userActivation; if(navigator.vibrate && (!ua || ua.hasBeenActive)) navigator.vibrate(ms); }catch(e){} };
 function movePill(){
   const b=$("tab-"+state.tab), pill=$("tab-pill"); if(!b) return;
@@ -489,7 +498,7 @@ function onSwipe(node, cb, skip){
     if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.6 && Date.now()-t0<600) cb(dx<0?1:-1); },{passive:true});
 }
 onSwipe(document.querySelector(".hero"), changeMonth);
-onSwipe(document.querySelector("main"), d=>{ const i=TABS.indexOf(state.tab)+d; if(i>=0 && i<TABS.length) setTab(TABS[i]); },
+onSwipe(document.querySelector("main"), d=>{ const v=visibleTabs(), i=v.indexOf(state.tab)+d; if(i>=0 && i<v.length) setTab(v[i]); },
   ".cats,.models,.chips,input,.seg,.tiers,.savebar");
 
 /* ---------- compact header on scroll ---------- */
@@ -497,14 +506,14 @@ try{
   new IntersectionObserver(([en])=>{ const on=!en.isIntersecting && en.boundingClientRect.top<0; $("mini").classList.toggle("show",on); $("mini").setAttribute("aria-hidden",on?"false":"true"); },
     {threshold:0}).observe(document.querySelector(".hero-main"));
 }catch(e){}
-function renderAll(){ renderHero(); renderList(); renderPV(); renderPay(); }
+function renderAll(){ renderHero(); renderList(); renderPV(); renderPay(); document.dispatchEvent(new Event("pv-render")); }
 
 /* ---------- theme ---------- */
 const THEME_KEY="lgbs-theme", root=document.documentElement;
 const SUN=svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
 const MOON=svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>');
 const themeNow = () => root.getAttribute("data-theme")==="dark" ? "dark" : "light";
-function paintTheme(){ const dark=themeNow()==="dark"; $("theme-btn").innerHTML=(dark?SUN:MOON)+"<span>"+(dark?"Light":"Dark")+"</span>";
+function paintTheme(){ const dark=themeNow()==="dark"; $("theme-btn").innerHTML=(dark?SUN:MOON)+"<span class=\"hide-sm\">"+(dark?"Light":"Dark")+"</span>";
   document.querySelector('meta[name=theme-color]').setAttribute("content", dark?"#0F0E10":"#A50034"); }
 $("theme-btn").onclick=()=>{ const next=themeNow()==="dark"?"light":"dark"; root.setAttribute("data-theme",next); try{ localStorage.setItem(THEME_KEY,next); }catch(e){} paintTheme(); };
 try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{ let saved=null; try{ saved=localStorage.getItem(THEME_KEY); }catch(_){} if(!saved){ root.setAttribute("data-theme",e.matches?"dark":"light"); paintTheme(); } }); }catch(e){}
@@ -512,7 +521,7 @@ paintTheme();
 
 /* ---------- boot ---------- */
 $("f-date").value = todayISO();
-store.load();
+Local.load();
 renderForm(); renderAll(); setTab("add",{silent:true});
 requestAnimationFrame(movePill);
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
@@ -527,23 +536,31 @@ const APP_URL = "https://stratostakeout-ops.github.io/lg-brandstore-pv/";
 const SHARE_TEXT = ((typeof CONFIG!=="undefined" && CONFIG.storeName) || "LG Brand Store")+" PV & Commission Calculator — track your PV and commission. Open and tap Install:";
 $("share-url").textContent = APP_URL;
 $("share-wa").href = "https://wa.me/?text="+encodeURIComponent(SHARE_TEXT+" "+APP_URL);
-function openShare(){
-  haptic(8); $("share-bg").hidden=false; $("share-sheet").hidden=false;
-  $("share-bg").classList.remove("closing"); $("share-sheet").classList.remove("closing");
-  setTimeout(()=>$("share-go").focus({preventScroll:true}), 50);
+/* generic bottom sheet: <div class="sheet-bg"> immediately followed by <div class="sheet"> */
+let openSheetEl=null, sheetOpener=null;
+function openSheet(sheet, focusEl){
+  if(openSheetEl && openSheetEl!==sheet) closeSheet(openSheetEl, true);
+  const bg=sheet.previousElementSibling; haptic(8); sheetOpener=document.activeElement;
+  bg.hidden=false; sheet.hidden=false; bg.classList.remove("closing"); sheet.classList.remove("closing");
+  openSheetEl=sheet; if(focusEl) setTimeout(()=>focusEl.focus({preventScroll:true}), 60);
 }
-function closeShare(){
-  if($("share-sheet").hidden) return;
-  if(REDUCED){ $("share-bg").hidden=true; $("share-sheet").hidden=true; return; }
-  $("share-bg").classList.add("closing"); $("share-sheet").classList.add("closing");
-  setTimeout(()=>{ $("share-bg").hidden=true; $("share-sheet").hidden=true; $("share-btn").focus({preventScroll:true}); }, 280);
+function closeSheet(sheet, instant){
+  sheet = sheet || openSheetEl; if(!sheet || sheet.hidden) return;
+  const bg=sheet.previousElementSibling; if(openSheetEl===sheet) openSheetEl=null;
+  const done=()=>{ bg.hidden=true; sheet.hidden=true; if(!instant && sheetOpener && sheetOpener.focus) sheetOpener.focus({preventScroll:true}); };
+  if(REDUCED || instant){ done(); return; }
+  bg.classList.add("closing"); sheet.classList.add("closing"); setTimeout(done, 280);
 }
-$("share-btn").onclick=openShare;
-$("share-bg").onclick=closeShare; $("share-close").onclick=closeShare;
-document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeShare(); });
-(()=>{ let y0=0; const sh=$("share-sheet");
-  sh.addEventListener("touchstart",e=>{ y0=e.touches[0].clientY; },{passive:true});
-  sh.addEventListener("touchend",e=>{ if(e.changedTouches[0].clientY-y0>80 && sh.scrollTop<=0) closeShare(); },{passive:true}); })();
+function wireSheet(sheet){
+  sheet.previousElementSibling.onclick=()=>closeSheet(sheet);
+  let y0=0;
+  sheet.addEventListener("touchstart",e=>{ y0=e.touches[0].clientY; },{passive:true});
+  sheet.addEventListener("touchend",e=>{ if(e.changedTouches[0].clientY-y0>90 && sheet.scrollTop<=0 && !e.target.closest("input,textarea")) closeSheet(sheet); },{passive:true});
+}
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeSheet(); });
+wireSheet($("share-sheet"));
+$("share-btn").onclick=()=>openSheet($("share-sheet"), $("share-go"));
+$("share-close").onclick=()=>closeSheet($("share-sheet"));
 $("share-go").onclick=async()=>{
   if(navigator.share){ try{ await navigator.share({title:"LG PV Calculator", text:SHARE_TEXT, url:APP_URL}); }catch(e){} return; }
   $("share-copy").click();
@@ -567,4 +584,14 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 let tipOff=false; try{ tipOff=localStorage.getItem("lgbs-iostip")==="1"; }catch(e){}
 if(isIOS && !standalone && !tipOff) $("ios-tip").hidden=false;
 $("ios-x").onclick=()=>{ $("ios-tip").hidden=true; try{ localStorage.setItem("lgbs-iostip","1"); }catch(e){} };
+
+/* ---------- API for cloud.js (accounts, sync, team) ---------- */
+window.PVApp = {
+  state, renderAll, renderForm, toast, haptic, confetti, setTab, movePill, stagger,
+  openSheet, closeSheet, wireSheet, el, svg, fmt, rm, rm0, ymLabel, ymOf, dmy, shiftYm, todayISO, newId,
+  calcFor, levelOf, LEVELS, planLabel, isOutright, STATUS_LABEL, CAT_ICON, APP_URL, REDUCED,
+  Local, getStore: () => store,
+  setStore(s){ store = s; renderAll(); }
+};
+document.dispatchEvent(new Event("pvapp-ready"));
 })();
