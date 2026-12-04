@@ -288,3 +288,116 @@ main{margin-top:16px}
 :focus-visible{outline:2px solid var(--red);outline-offset:2px}
 @media (max-width:340px){ .models{grid-template-columns:1fr} .big{font-size:40px} }
 @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+
+/* =====================================================================
+   APP + FLUID MOTION LAYER
+   ===================================================================== */
+:root{ --spring:cubic-bezier(.34,1.56,.64,1); --ease:cubic-bezier(.22,1,.36,1); }
+html,body{overscroll-behavior-y:none}
+body{-webkit-tap-highlight-color:transparent}
+.tabbar,.cat,.model,.popt,.seg,.chip,.btn,.mbtn,.icon-btn,.hero{-webkit-user-select:none;user-select:none}
+
+/* press feedback everywhere */
+.btn,.cat,.model,.popt,.chip,.mbtn,.icon-btn,.seg button,.del,.tabbar button,.links a{transition:transform .35s var(--spring),background .2s,border-color .2s,color .2s,box-shadow .25s}
+.btn:active,.cat:active,.model:active,.popt:active,.chip:active,.mbtn:active,.icon-btn:active,.seg button:active,.del:active,.links a:active{transform:scale(.95);transition-duration:.08s}
+.tabbar button:active{transform:scale(.9);transition-duration:.08s}
+
+/* splash */
+.splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:linear-gradient(160deg,#C8003F,#A50034 50%,#5E0020);transition:opacity .45s var(--ease),visibility 0s .45s}
+.splash img{width:96px;height:96px;border-radius:24px;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:splashIn .6s var(--spring) both}
+.splash.gone{opacity:0;visibility:hidden}
+.splash.gone img{transform:scale(1.4);opacity:0;transition:transform .45s var(--ease),opacity .35s}
+@keyframes splashIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+/* compact header that slides in on scroll */
+.mini{position:fixed;top:0;left:0;right:0;z-index:20;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;pointer-events:none;transform:translateY(-110%);transition:transform .45s var(--ease)}
+.mini.show{transform:none}
+.mini-in{max-width:528px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:9px 16px;border-radius:16px;color:#fff;
+  background:linear-gradient(120deg,rgba(200,0,63,.92),rgba(110,0,35,.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px -10px rgba(110,0,35,.6)}
+.mini-m{font-size:12px;font-weight:700;opacity:.8}
+.mini-pv{flex:1;font-size:13px;font-weight:600}
+.mini-pv b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.mini-pay{font-weight:800;font-variant-numeric:tabular-nums}
+
+/* header extras */
+.top-acts{display:flex;gap:8px;align-items:center}
+.icon-btn.accent{background:var(--red);border-color:var(--red);color:#fff;animation:nudge 2.4s var(--ease) 1.2s 2}
+@keyframes nudge{0%,100%{transform:none}10%{transform:scale(1.08)}20%{transform:none}}
+.ios-tip{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-size:12.5px;color:var(--ink-2);animation:rise .4s var(--ease)}
+.ios-tip svg{width:14px;height:14px;vertical-align:-2px}
+.ios-tip span{flex:1}
+.ios-tip button{border:0;background:var(--field);width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;color:var(--ink-3)}
+
+/* hero: month swap + number pop + live progress shine */
+.hero{touch-action:pan-y}
+.hero-main,.prog-t,.moti,.mlabel b{transition:opacity .25s,transform .35s var(--ease)}
+.hero.sw-l .hero-main,.hero.sw-l .prog-t,.hero.sw-l .moti,.hero.sw-l .mlabel b{opacity:0;transform:translateX(-28px);transition:none}
+.hero.sw-r .hero-main,.hero.sw-r .prog-t,.hero.sw-r .moti,.hero.sw-r .mlabel b{opacity:0;transform:translateX(28px);transition:none}
+.pop{animation:pop .5s var(--spring)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+.prog i{position:relative;overflow:hidden;transition:width 1s var(--spring)}
+.prog i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-100%);animation:shine 2.8s ease-in-out infinite}
+@keyframes shine{60%,100%{transform:translateX(100%)}}
+.hero.glow{animation:glow .9s var(--ease)}
+@keyframes glow{0%{box-shadow:0 18px 40px -18px rgba(165,0,52,.7)}40%{box-shadow:0 0 0 6px rgba(255,92,138,.35),0 24px 60px -16px rgba(165,0,52,.9)}100%{box-shadow:0 18px 40px -18px rgba(165,0,52,.7)}}
+
+/* view transitions between tabs */
+main{overflow-x:clip}
+.view{animation:none}
+.view.in-r{animation:inR .42s var(--ease) both}
+.view.in-l{animation:inL .42s var(--ease) both}
+@keyframes inR{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.stag>*{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms)}
+
+/* sliding tab pill */
+.tabbar{isolation:isolate}
+.tab-pill{position:absolute;top:6px;bottom:6px;left:6px;width:0;border-radius:16px;background:var(--red);box-shadow:0 6px 16px -6px rgba(165,0,52,.8);z-index:-1;transition:transform .5s var(--spring),width .5s var(--spring)}
+.tabbar button[aria-selected=true]{background:none;box-shadow:none;color:#fff}
+.tabbar button svg{transition:transform .4s var(--spring)}
+.tabbar button[aria-selected=true] svg{transform:translateY(-1px) scale(1.12)}
+
+/* selection checkmarks */
+.model,.popt{overflow:hidden}
+.model::after,.popt::after{content:"";position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;
+  background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;
+  transform:scale(0);transition:transform .4s var(--spring)}
+.model[aria-checked=true]::after,.popt[aria-checked=true]::after{transform:scale(1)}
+.cat .ic{transition:transform .45s var(--spring),background .2s,color .2s}
+.cat[aria-pressed=true] .ic{transform:translateY(-2px) scale(1.06)}
+.cats{scroll-snap-type:x proximity;scroll-behavior:smooth}
+.cat{scroll-snap-align:center}
+
+/* plan area reveal */
+#f-plan-body.reveal{animation:rise .45s var(--ease)}
+.popts.stag>*{animation-duration:.4s}
+
+/* save bar */
+.savebar{transition:transform .45s var(--spring),box-shadow .3s}
+.savebar.ready{box-shadow:0 14px 40px -10px rgba(165,0,52,.55),0 0 0 1.5px var(--red)}
+.savebar.bump{animation:bump .45s var(--spring)}
+@keyframes bump{40%{transform:translateY(-6px) scale(1.02)}}
+#f-save{position:relative;overflow:hidden;min-width:122px}
+#f-save.done{background:var(--ok);border-color:var(--ok)}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:ripple .6s var(--ease) forwards;pointer-events:none}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+
+/* order list motion */
+.rec{transition:transform .35s var(--ease),opacity .3s,max-height .35s var(--ease),margin .35s,padding .35s;max-height:400px}
+.rec.out{opacity:0;transform:translateX(60px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-top:-10px}
+.rec::before{transition:background .3s}
+.chip{transition:transform .35s var(--spring),background .25s,color .25s,border-color .25s}
+
+/* toast with spring + progress */
+.toast{transition:transform .5s var(--spring),visibility 0s .5s}
+.toast.show{transition:transform .5s var(--spring),visibility 0s}
+.toast::after{content:"";position:absolute;left:16px;right:16px;bottom:6px;height:2px;border-radius:2px;background:currentColor;opacity:.25;transform-origin:left;transform:scaleX(0)}
+.toast.show::after{animation:drain 3.6s linear forwards}
+@keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* standalone (installed) mode */
+@media (display-mode:standalone){
+  .app{padding-top:calc(12px + env(safe-area-inset-top))}
+  #install-btn,.ios-tip{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){ .prog i::after{display:none} .splash{display:none} }

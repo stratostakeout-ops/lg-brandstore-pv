@@ -132,17 +132,22 @@ function renderModels(){
     if(m.col){ if(SWATCH[m.col]){ const s=el("span","sw"); s.style.background=SWATCH[m.col]; vr.append(s); } vr.append(m.col); }
     vr.append(el("span","tag"+(m.ch==="DST"?" dst":""), m.ch==="DST"?"DST":"ALL"));
     b.append(vr);
-    b.onclick=()=>{ state.model=m.model; const svcs=Object.keys(m.svcs); if(!svcs.includes(state.svc)) state.svc=svcs[0]; state.plan=""; renderForm(); };
+    b.onclick=()=>{ if(state.model===m.model) return; const first=!state.model; haptic(10);
+      state.model=m.model; const svcs=Object.keys(m.svcs); if(!svcs.includes(state.svc)) state.svc=svcs[0]; state.plan="";
+      box.querySelectorAll(".model").forEach(x=>x.setAttribute("aria-checked", x===b?"true":"false"));
+      renderPlans(true); renderSaveBar();
+      if(first && !REDUCED){ const pb=$("f-plan-body"); pb.classList.remove("reveal"); void pb.offsetWidth; pb.classList.add("reveal"); }
+    };
     box.append(b);
   });
 }
-function renderPlans(){
+function renderPlans(animate){
   const m=BY_MODEL[state.model];
   $("f-plan-empty").hidden=!!m; $("f-plan-body").hidden=!m;
   if(!m) return;
   const sv=$("f-svc"); sv.replaceChildren();
   Object.keys(m.svcs).forEach(s=>{ const b=el("button",null,s); b.type="button"; b.dataset.v=s; b.setAttribute("role","radio");
-    b.onclick=()=>{ state.svc=s; if(!current()) state.plan=""; renderForm(); }; sv.append(b); });
+    b.onclick=()=>{ if(state.svc===s) return; state.svc=s; haptic(8); if(!current()) state.plan=""; renderPlans(true); renderSaveBar(); }; sv.append(b); });
   setChecked(sv, state.svc);
   const plans=planList(); if(!current()) state.plan = (plans.find(p=>p[0]==="Original 5+0")||plans[0]||[""])[0];
   const groups=[]; plans.forEach(p=>{ const pr=splitPlan(p[0])[0]; let g=groups.find(x=>x.pr===pr); if(!g){ g={pr,items:[]}; groups.push(g); } g.items.push(p); });
@@ -161,17 +166,26 @@ function renderPlans(){
       const pr=el("span","pr",rm0(p[1])); if(!out) pr.append(el("small",null," /mo")); b.append(pr);
       b.append(el("span","pv",fmt(p[2])+" PV"));
       if(prob) b.append(el("span","wn",prob));
-      b.onclick=()=>{ state.plan=p[0]; renderPlans(); renderSaveBar(); };
+      b.onclick=()=>{ if(state.plan===p[0]) return; state.plan=p[0]; haptic(10);
+        b.closest("#f-plans").querySelectorAll(".popt").forEach(x=>x.setAttribute("aria-checked", x===b?"true":"false")); renderSaveBar(); };
       opts.append(b);
     });
     wrap.append(opts); box.append(wrap);
   });
+  if(animate && !REDUCED){ [...box.querySelectorAll(".popt")].forEach((x,i)=>{ x.style.animation="rise .4s var(--ease) both"; x.style.animationDelay=(i*25)+"ms"; }); }
 }
+let lastBarKey="", lastBarPV=0;
 function renderSaveBar(){
-  const p=current(), box=$("sb-info"); box.replaceChildren();
-  $("f-save").disabled=!p;
-  if(!p){ box.append(el("span","sb-empty","Choose a model and plan")); return; }
-  const a=el("div","a",fmt(p[2])); a.append(el("small",null,"PV")); box.append(a);
+  const p=current(), box=$("sb-info"), bar=$("savebar"); box.replaceChildren();
+  $("f-save").disabled=!p; bar.classList.toggle("ready", !!p);
+  if(!p){ box.append(el("span","sb-empty","Choose a model and plan")); lastBarKey=""; lastBarPV=0; return; }
+  const key=state.model+"|"+state.svc+"|"+p[0];
+  const num=el("span",null,fmt(p[2])); const a=el("div","a"); a.append(num, el("small",null,"PV")); box.append(a);
+  if(key!==lastBarKey){
+    if(lastBarPV && lastBarPV!==p[2]) countUp(num, lastBarPV, p[2]);
+    if(!REDUCED){ bar.classList.remove("bump"); void bar.offsetWidth; bar.classList.add("bump"); }
+  }
+  lastBarKey=key; lastBarPV=p[2];
   const m=BY_MODEL[state.model];
   box.append(el("div","b", m.range+" · "+planLabel(p[0])+" · "+(isOutright(p[0])?rm0(p[1]):rm0(p[1])+"/mo")+" · basic "+rm(p[2]*.15)));
   const prob=promoProblem(p,$("f-date").value);
@@ -187,8 +201,9 @@ $("f-reset").onclick = () => {
   ["f-cust","f-ct","f-memo","f-q"].forEach(id=>$(id).value=""); $("f-date").value=todayISO();
   renderForm(); window.scrollTo({top:0,behavior:REDUCED?"auto":"smooth"});
 };
-$("f-save").onclick = () => {
+$("f-save").onclick = e => {
   const p=current(); if(!p) return; const m=BY_MODEL[state.model];
+  saveFx(e);
   const beforeMonth=state.month, beforePV=calc(state.month).tot;
   const rec = { id:store.newId(), date:$("f-date").value || todayISO(), cust:$("f-cust").value.trim(), ct:$("f-ct").value.trim().toUpperCase(), memo:$("f-memo").value.trim(),
     model:m.model, cat:m.cat, range:m.range, svc:state.svc, plan:p[0], price:p[1], pv:p[2], status:state.status, created:Date.now() };
@@ -205,6 +220,13 @@ $("f-save").onclick = () => {
   if(ymOf(rec.date)!==state.month) state.month=ymOf(rec.date);
   renderAll();
 };
+function saveFx(e){
+  const b=$("f-save"); haptic([12,40,18]);
+  if(!REDUCED){ const r=b.getBoundingClientRect(), d=Math.max(r.width,r.height), x=(e&&e.clientX?e.clientX-r.left:r.width/2)-d/2, y=(e&&e.clientY?e.clientY-r.top:r.height/2)-d/2;
+    const rp=el("span","ripple"); rp.style.cssText="width:"+d+"px;height:"+d+"px;left:"+x+"px;top:"+y+"px"; b.append(rp); setTimeout(()=>rp.remove(),650); }
+  b.classList.add("done"); b.firstChild.textContent="Saved ✓";
+  clearTimeout(saveFx.t); saveFx.t=setTimeout(()=>{ b.classList.remove("done"); b.firstChild.textContent="Save order"; },1300);
+}
 
 /* ---------- toast / confetti ---------- */
 let toastTimer=null;
@@ -250,7 +272,13 @@ function motiLine(tot, togo, hasPending){
 function renderHero(){
   $("m-label").textContent = ymLabel(state.month);
   const c=calc(state.month), node=$("t-pv");
-  if(shownPV===null || shownMonth!==state.month) node.textContent=fmt(c.tot); else countUp(node, shownPV, c.tot);
+  const changed = shownPV!==null && shownMonth===state.month && shownPV!==c.tot;
+  if(!changed) node.textContent=fmt(c.tot);
+  else { countUp(node, shownPV, c.tot); countUp($("mini-pv"), shownPV, c.tot);
+    if(!REDUCED){ const big=node.parentNode, h=document.querySelector(".hero");
+      big.classList.remove("pop"); h.classList.remove("glow"); void big.offsetWidth; big.classList.add("pop"); h.classList.add("glow"); } }
+  if(!changed) $("mini-pv").textContent=fmt(c.tot);
+  $("mini-m").textContent=ymLabel(state.month); $("mini-pay").textContent=rm0(c.payNow);
   shownPV=c.tot; shownMonth=state.month;
   $("t-pay").textContent = rm0(c.payNow);
   $("t-comm").textContent = rm0(c.totalComm)+" total commission";
@@ -303,15 +331,16 @@ function renderList(){
     setChecked(seg, s.status);
     const del=el("button","del"+(armed===s.id?" armed":""), armed===s.id?"Confirm":"Delete"); del.type="button";
     del.onclick=()=>{ if(armed!==s.id){ armed=s.id; renderList(); return; } armed=null;
-      state.subs=state.subs.filter(x=>x.id!==s.id); store.save();
-      toast("Order deleted", fmt(s.pv)+" PV for "+(s.cust||s.model)+" removed from "+ymLabel(ymOf(s.date))+".", true); renderAll(); };
+      state.subs=state.subs.filter(x=>x.id!==s.id); store.save(); haptic(15);
+      toast("Order deleted", fmt(s.pv)+" PV for "+(s.cust||s.model)+" removed from "+ymLabel(ymOf(s.date))+".", true);
+      if(REDUCED){ renderAll(); return; } c.classList.add("out"); setTimeout(renderAll, 340); };
     act.append(seg,del); c.append(act); box.append(c);
   });
 }
 function setStatus(s, v){
   if(s.status===v) return;
   const was=s.status, beforePV=calc(ymOf(s.date)).tot;
-  s.status=v; store.save();
+  s.status=v; store.save(); haptic(10);
   if(v==="Lulus" && was!=="Lulus"){ const after=beforePV+s.pv;
     if(levelOf(after)>levelOf(beforePV)){ confetti(); toast(LEVELS[levelOf(after)][1]+" unlocked!", "You're now at "+fmt(after)+" PV this month.", true); }
     else toast("Approved! +"+fmt(s.pv)+" PV", (s.cust? s.cust+"'s order": s.model)+" now counts. Keep pushing!", true); }
@@ -410,13 +439,64 @@ function renderPay(){
 $("p-joined").onchange = e => { state.joined=e.target.checked; store.saveSettings(); renderAll(); };
 
 /* ---------- tabs / month ---------- */
-function setTab(t){
-  state.tab=t;
-  ["add","list","pv","pay"].forEach(k=>{ $("tab-"+k).setAttribute("aria-selected", k===t?"true":"false"); $("v-"+k).hidden = k!==t; });
+const TABS=["add","list","pv","pay"];
+const haptic = ms => { try{ const ua=navigator.userActivation; if(navigator.vibrate && (!ua || ua.hasBeenActive)) navigator.vibrate(ms); }catch(e){} };
+function movePill(){
+  const b=$("tab-"+state.tab), pill=$("tab-pill"); if(!b) return;
+  pill.style.width=b.offsetWidth+"px"; pill.style.transform="translateX("+(b.offsetLeft-6)+"px)";
+}
+function stagger(view){
+  if(REDUCED) return;
+  const kids=[...view.children].filter(c=>!c.hidden && !c.classList.contains("savebar"));
+  kids.forEach((c,i)=>{ c.style.setProperty("--i",i); });
+  view.classList.remove("stag"); void view.offsetWidth; view.classList.add("stag");
+  setTimeout(()=>view.classList.remove("stag"), 900);
+}
+function setTab(t, opts){
+  const prev=state.tab; state.tab=t;
+  TABS.forEach(k=>{ $("tab-"+k).setAttribute("aria-selected", k===t?"true":"false"); $("v-"+k).hidden = k!==t; });
+  movePill();
+  const v=$("v-"+t);
+  if(prev!==t && !REDUCED){
+    v.classList.remove("in-l","in-r"); void v.offsetWidth;
+    v.classList.add(TABS.indexOf(t)>TABS.indexOf(prev)?"in-r":"in-l");
+    stagger(v);
+    const heroBottom=document.querySelector(".hero").getBoundingClientRect().bottom;
+    if(heroBottom<0) window.scrollTo({top:document.querySelector("main").offsetTop-90,behavior:"smooth"});
+  }
+  if(!(opts&&opts.silent)) haptic(8);
 }
 document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>{ setTab(b.dataset.t); });
-$("m-prev").onclick=()=>{ state.month=shiftYm(state.month,-1); clearArmed=null; renderAll(); };
-$("m-next").onclick=()=>{ state.month=shiftYm(state.month,1); clearArmed=null; renderAll(); };
+window.addEventListener("resize", movePill);
+
+function changeMonth(k){
+  state.month=shiftYm(state.month,k); clearArmed=null; haptic(8);
+  const h=document.querySelector(".hero");
+  if(REDUCED){ renderAll(); return; }
+  h.classList.remove("sw-l","sw-r"); h.classList.add(k>0?"sw-r":"sw-l");
+  renderAll();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>h.classList.remove("sw-l","sw-r")));
+}
+$("m-prev").onclick=()=>changeMonth(-1);
+$("m-next").onclick=()=>changeMonth(1);
+
+/* ---------- swipe gestures ---------- */
+function onSwipe(node, cb, skip){
+  let x0=0,y0=0,t0=0,ok=false;
+  node.addEventListener("touchstart",e=>{ const t=e.touches[0]; x0=t.clientX; y0=t.clientY; t0=Date.now();
+    ok = e.touches.length===1 && !(skip && e.target.closest(skip)); },{passive:true});
+  node.addEventListener("touchend",e=>{ if(!ok) return; ok=false; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0;
+    if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.6 && Date.now()-t0<600) cb(dx<0?1:-1); },{passive:true});
+}
+onSwipe(document.querySelector(".hero"), changeMonth);
+onSwipe(document.querySelector("main"), d=>{ const i=TABS.indexOf(state.tab)+d; if(i>=0 && i<TABS.length) setTab(TABS[i]); },
+  ".cats,.models,.chips,input,.seg,.tiers,.savebar");
+
+/* ---------- compact header on scroll ---------- */
+try{
+  new IntersectionObserver(([en])=>{ const on=!en.isIntersecting && en.boundingClientRect.top<0; $("mini").classList.toggle("show",on); $("mini").setAttribute("aria-hidden",on?"false":"true"); },
+    {threshold:0}).observe(document.querySelector(".hero-main"));
+}catch(e){}
 function renderAll(){ renderHero(); renderList(); renderPV(); renderPay(); }
 
 /* ---------- theme ---------- */
@@ -433,5 +513,26 @@ paintTheme();
 /* ---------- boot ---------- */
 $("f-date").value = todayISO();
 store.load();
-renderForm(); renderAll(); setTab("add");
+renderForm(); renderAll(); setTab("add",{silent:true});
+requestAnimationFrame(movePill);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
+
+/* ---------- splash ---------- */
+const splash=$("splash");
+const hideSplash=()=>{ splash.classList.add("gone"); setTimeout(()=>splash.remove(),600); stagger($("v-add")); movePill(); };
+if(REDUCED) splash.remove(); else setTimeout(hideSplash, 550);
+
+/* ---------- installable app ---------- */
+if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferredPrompt=e; $("install-btn").hidden=false; });
+$("install-btn").onclick=async()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); try{ await deferredPrompt.userChoice; }catch(e){} deferredPrompt=null; $("install-btn").hidden=true; };
+window.addEventListener("appinstalled", ()=>{ $("install-btn").hidden=true; toast("App installed","Find LG PV on your home screen.",true); });
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+let tipOff=false; try{ tipOff=localStorage.getItem("lgbs-iostip")==="1"; }catch(e){}
+if(isIOS && !standalone && !tipOff) $("ios-tip").hidden=false;
+$("ios-x").onclick=()=>{ $("ios-tip").hidden=true; try{ localStorage.setItem("lgbs-iostip","1"); }catch(e){} };
 })();

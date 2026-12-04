@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#A50034">
+<meta name="description" content="PV & commission calculator for LG Subscribe agents.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LG PV">
 <title>LG Brand Store · PV Calculator</title>
 <script>
   (function(){ try{ var t=localStorage.getItem("lgbs-theme"); if(t!=="dark"&&t!=="light") t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; document.documentElement.setAttribute("data-theme",t); }catch(e){} })();
@@ -11,9 +19,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
+<div class="splash" id="splash" aria-hidden="true"><img src="icons/icon-192.png" alt=""></div>
+
+<div class="mini" id="mini" aria-hidden="true">
+  <div class="mini-in">
+    <span class="mini-m" id="mini-m">—</span>
+    <span class="mini-pv"><b id="mini-pv">0</b> PV</span>
+    <span class="mini-pay" id="mini-pay">RM0</span>
+  </div>
+</div>
+
 <div class="app">
 
   <header class="top">
@@ -24,8 +42,15 @@
         <div class="bs" id="b-sub">PV &amp; Commission Calculator</div>
       </div>
     </div>
-    <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch theme"></button>
+    <div class="top-acts">
+      <button class="icon-btn accent" id="install-btn" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Install</span></button>
+      <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch theme"></button>
+    </div>
   </header>
+  <div class="ios-tip" id="ios-tip" hidden>
+    <span>Install on iPhone: tap <b>Share</b> <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> then <b>Add to Home Screen</b>.</span>
+    <button type="button" id="ios-x" aria-label="Dismiss">×</button>
+  </div>
   <div class="links" id="b-links"></div>
 
   <section class="hero" aria-label="Monthly performance">
@@ -159,6 +184,7 @@
   </main>
 
   <nav class="tabbar" role="tablist" aria-label="Sections">
+    <span class="tab-pill" id="tab-pill" aria-hidden="true"></span>
     <button role="tab" id="tab-add" data-t="add" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>New Order</span></button>
     <button role="tab" id="tab-list" data-t="list" type="button"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Orders</span><em class="dot" id="c-list" hidden>0</em></button>
     <button role="tab" id="tab-pv" data-t="pv" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Total PV</span></button>
@@ -168,8 +194,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"><b id="toast-t"></b><span id="toast-d"></span></div>
 </div>
 
-<script src="config.js?v=4"></script>
-<script src="data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="data.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
