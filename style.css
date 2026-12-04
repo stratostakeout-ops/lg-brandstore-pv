@@ -482,3 +482,14 @@ main{overflow-x:clip}
 .mini-recs .rec .act{display:none}
 .st-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px}
 .st-tag.Lulus{background:var(--ok-soft);color:var(--ok)}.st-tag.Pending{background:var(--warn-soft);color:var(--warn)}.st-tag.Batal{background:var(--bad-soft);color:var(--bad)}
+
+/* iPhone install guide */
+.ios-tip span{cursor:pointer}
+.ios-ic{width:36px;height:36px;border-radius:9px;box-shadow:0 4px 12px -4px rgba(0,0,0,.3)}
+.steps{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start;background:var(--field);border-radius:14px;padding:12px 14px;font-size:14.5px;line-height:1.45}
+.steps i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-weight:800;font-size:13px;display:grid;place-items:center}
+.steps svg{width:18px;height:18px;vertical-align:-3px;stroke:var(--red);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.steps small{display:block;color:var(--ink-3);font-size:12.5px;margin-top:3px}
+.inapp{display:grid;gap:6px;background:var(--warn-soft);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45}
+.inapp .btn{justify-self:start}

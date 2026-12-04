@@ -583,12 +583,24 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 }
 let deferredPrompt=null;
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferredPrompt=e; $("install-btn").hidden=false; });
-$("install-btn").onclick=async()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); try{ await deferredPrompt.userChoice; }catch(e){} deferredPrompt=null; $("install-btn").hidden=true; };
+$("install-btn").onclick=async()=>{ if(!deferredPrompt){ if(isIOS) openIOSGuide(); return; } deferredPrompt.prompt(); try{ await deferredPrompt.userChoice; }catch(e){} deferredPrompt=null; $("install-btn").hidden=true; };
 window.addEventListener("appinstalled", ()=>{ $("install-btn").hidden=true; toast("App installed","Find LG PV on your home screen.",true); });
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const UA = navigator.userAgent;
+const isIOS = /iphone|ipad|ipod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints>1);
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|TikTok|musical_ly|Bytedance|Barcelona|Threads|Messenger|Snapchat|Twitter|MicroMessenger|GSA\//i.test(UA);
 let tipOff=false; try{ tipOff=localStorage.getItem("lgbs-iostip")==="1"; }catch(e){}
-if(isIOS && !standalone && !tipOff) $("ios-tip").hidden=false;
+if(isIOS && !standalone){
+  $("install-btn").hidden=false;
+  if(!tipOff) $("ios-tip").hidden=false;
+  if(/CriOS|EdgiOS|FxiOS/.test(UA)) $("ios-where").innerHTML="In Chrome it's the Share icon at the top right, next to the address bar.";
+  $("ios-inapp").hidden=!inApp;
+}
+wireSheet($("ios-sheet"));
+function openIOSGuide(){ openSheet($("ios-sheet"), $("ios-close")); }
+$("ios-close").onclick=()=>closeSheet($("ios-sheet"));
+$("ios-copy").onclick=async()=>{ try{ await navigator.clipboard.writeText(location.href); toast("Link copied","Paste it into Safari.",true); }catch(e){ prompt("Copy this link:", location.href); } };
+$("ios-tip").querySelector("span").onclick=openIOSGuide;
 $("ios-x").onclick=()=>{ $("ios-tip").hidden=true; try{ localStorage.setItem("lgbs-iostip","1"); }catch(e){} };
 
 /* ---------- API for cloud.js (accounts, sync, team) ---------- */

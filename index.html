@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true"><img src="icons/icon-192.png" alt=""></div>
@@ -219,6 +219,25 @@
   </div>
 
   <div class="sheet-bg" hidden></div>
+  <div class="sheet left" id="ios-sheet" role="dialog" aria-modal="true" aria-labelledby="ios-h" hidden>
+    <div class="grab" aria-hidden="true"></div>
+    <h3 id="ios-h"><img src="icons/apple-touch-icon.png" alt="" width="36" height="36" class="ios-ic">Install on iPhone</h3>
+    <p class="sub">Apple doesn't allow an Install button on iPhone, so it takes 3 quick taps.</p>
+    <div class="inapp" id="ios-inapp" hidden>
+      <b>Open this page in Safari first</b>
+      <span>You're viewing it inside another app (WhatsApp, TikTok, Instagram…), which can't install apps. Tap <b>•••</b> or the <b>compass</b> icon and choose <b>Open in Safari</b>, or copy the link and paste it into Safari.</span>
+      <button class="btn sm" id="ios-copy" type="button">Copy link</button>
+    </div>
+    <ol class="steps">
+      <li><i>1</i><span>Tap <b>Share</b> <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> <small id="ios-where">In Safari it's at the bottom of the screen. On newer iPhones, tap <b>•••</b> first, then <b>Share</b>.</small></span></li>
+      <li><i>2</i><span>Scroll down and tap <b>Add to Home Screen</b> <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span></li>
+      <li><i>3</i><span>Keep <b>Open as Web App</b> on, then tap <b>Add</b>.</span></li>
+    </ol>
+    <p class="small">The <b>LG PV</b> icon appears on your home screen and opens full screen, just like an app.</p>
+    <button class="btn primary full" id="ios-close" type="button">Got it</button>
+  </div>
+
+  <div class="sheet-bg" hidden></div>
   <div class="sheet left" id="acct-sheet" role="dialog" aria-modal="true" aria-label="Account and team" hidden>
     <div class="grab" aria-hidden="true"></div>
     <div id="acct-body"></div>
@@ -233,9 +252,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"><b id="toast-t"></b><span id="toast-d"></span></div>
 </div>
 
-<script src="config.js?v=9"></script>
-<script src="data.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script type="module" src="cloud.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="data.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script type="module" src="cloud.js?v=10"></script>
 </body>
 </html>

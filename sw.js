@@ -1,6 +1,6 @@
 /* Offline support: serve the app from cache, refresh it in the background.
    Bump VERSION on every release so phones pick up the new files. */
-const VERSION = "lgpv-v9";
+const VERSION = "lgpv-v10";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "data.js", "config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-64.png", "icons/qr.png", "cloud.js"];
 
