@@ -9,7 +9,8 @@ const CONFIG = {
   agentName: "",            // e.g. "Your Name" — shown under the store name
   monogram: "LG",           // 1–3 letters in the round badge
   links: [
-    { label: "TikTok",    url: "" },
+    { label: "TikTok",    text: "@lgsubscribebrandstore", url: "https://www.tiktok.com/@lgsubscribebrandstore" },
+    { label: "Threads",   text: "@lg.brandstore",         url: "https://www.threads.com/@lg.brandstore" },
     { label: "Instagram", url: "" },
     { label: "Facebook",  url: "" },
     { label: "WhatsApp",  url: "" }
